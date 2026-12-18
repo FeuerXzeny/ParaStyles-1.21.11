@@ -1,0 +1,54 @@
+name: Para Styles bauen
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Bauen
+        run: |
+          chmod +x gradlew
+          ./gradlew build
+
+      - name: JAR hochladen
+        uses: actions/upload-artifact@v5
+        with:
+          name: paras-styles-jar
+          path: build/libs/paras-styles-*[0-9].jar
+          if-no-files-found: error
+
+      # Nur auf dem Haupt-Branch: Release mit der JAR anlegen, wenn die Version in gradle.properties neu ist.
+      - name: Release veroeffentlichen
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep '^version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          TAG="v$VER-mc$MC"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG gibt es schon - Version nicht erhoeht, nichts zu tun."
+          else
+            gh release create "$TAG" build/libs/paras-styles-*[0-9].jar \
+              --title "Para Styles v$VER (Minecraft $MC)" \
+              --notes "Automatisch gebaut fuer Minecraft $MC. Neue Aenderungen stehen in der ANLEITUNG.txt."
+          fi
