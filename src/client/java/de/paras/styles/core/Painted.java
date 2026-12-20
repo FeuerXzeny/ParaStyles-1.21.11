@@ -67,7 +67,22 @@ public final class Painted {
 					st.preview = Files.readString(side, StandardCharsets.UTF_8).trim();
 					st.builtin = true;
 					st.paintedFile = p.toString();
-					st.hash = java.util.Arrays.hashCode(Files.readAllBytes(p)) & 0xFFFFFFFFL;
+					st.sym = Files.exists(p.resolveSibling(name + ".sym")) && HandFix.eligible(st.preview);
+					if (st.sym) st.model = true; // Kachel zeigt das "3D"-Zeichen
+					long h = java.util.Arrays.hashCode(Files.readAllBytes(p)) & 0xFFFFFFFFL;
+					Path ex = p.resolveSibling(name + ".extra"); // weitere Bilder desselben Styles
+					if (Files.exists(ex)) {
+						st.paintedExtra = new ArrayList<>();
+						for (String line : Files.readAllLines(ex, StandardCharsets.UTF_8)) {
+							String[] a = line.split("\t", 2);
+							if (a.length != 2) continue;
+							Path xf = p.resolveSibling(name + ".x" + a[0] + ".png");
+							if (!Files.exists(xf)) continue;
+							st.paintedExtra.add(new String[]{a[1], xf.toString()});
+							h = (h * 31 + java.util.Arrays.hashCode(Files.readAllBytes(xf))) & 0xFFFFFFFFL;
+						}
+					}
+					st.hash = h;
 					l.add(st);
 				} catch (IOException ignored) {
 				}
@@ -85,9 +100,37 @@ public final class Painted {
 			case GUI: return "GUI";
 			case HUD: return "HUD";
 			case BLOCK: return "BLOCK";
+			case SHIELD: return path.contains("entity/shield") ? "SHIELD" : "ITEM";
 			default: break;
 		}
 		return path.contains("/textures/block/") ? "BLOCK" : "ITEM";
+	}
+
+	/** Loescht einen selbst gemalten Style (Bild + Zusatzdateien). */
+	public static boolean delete(PackScanner.Style st) {
+		if (st == null || st.paintedFile == null) return false;
+		try {
+			Path p = Path.of(st.paintedFile);
+			String n = p.getFileName().toString();
+			n = n.substring(0, n.length() - 4);
+			boolean ok = Files.deleteIfExists(p);
+			Files.deleteIfExists(p.resolveSibling(n + ".path"));
+			Files.deleteIfExists(p.resolveSibling(n + ".sym"));
+			Files.deleteIfExists(p.resolveSibling(n + ".extra"));
+			if (st.paintedExtra != null) for (String[] e : st.paintedExtra) Files.deleteIfExists(Path.of(e[1]));
+			return ok;
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/** Bild einer Datei lesen (null bei Fehler). */
+	public static BufferedImage read(String file) {
+		try {
+			return ImageIO.read(Path.of(file).toFile());
+		} catch (IOException e) {
+			return null;
+		}
 	}
 
 	public static BufferedImage image(PackScanner.Style st) {
@@ -98,8 +141,28 @@ public final class Painted {
 		}
 	}
 
+	/** Mehrere Bilder in EINEM Style (erstes = Hauptbild): z. B. alle Stufen einer Abbau-Animation. */
+	public static String save(String key, String label, List<String> paths, List<BufferedImage> imgs, boolean sym) throws IOException {
+		String name = save(key, label, paths.get(0), imgs.get(0), sym);
+		if (paths.size() > 1) {
+			Path d = dir.resolve(folder(key));
+			StringBuilder sb = new StringBuilder();
+			for (int i = 1; i < paths.size(); i++) {
+				ImageIO.write(imgs.get(i), "png", d.resolve(name + ".x" + i + ".png").toFile());
+				sb.append(i).append('\t').append(paths.get(i)).append('\n');
+			}
+			Files.writeString(d.resolve(name + ".extra"), sb.toString(), StandardCharsets.UTF_8);
+		}
+		return name;
+	}
+
 	/** Speichert eine gemalte Textur als "Mein &lt;label&gt; N" und gibt den Namen zurück. */
 	public static String save(String key, String label, String texPath, BufferedImage img) throws IOException {
+		return save(key, label, texPath, img, false);
+	}
+
+	/** sym = "3D anwenden": beide Haende gleich (siehe HandFix). */
+	public static String save(String key, String label, String texPath, BufferedImage img, boolean sym) throws IOException {
 		Path d = dir.resolve(folder(key));
 		Files.createDirectories(d);
 		String l = label.replaceAll("[^A-Za-z0-9ÄÖÜäöüß _-]", "").trim();
@@ -111,6 +174,7 @@ public final class Painted {
 		String name = base + " " + n;
 		ImageIO.write(img, "png", d.resolve(name + ".png").toFile());
 		Files.writeString(d.resolve(name + ".path"), texPath, StandardCharsets.UTF_8);
+		if (sym && HandFix.eligible(texPath)) Files.writeString(d.resolve(name + ".sym"), "1", StandardCharsets.UTF_8);
 		return name;
 	}
 }

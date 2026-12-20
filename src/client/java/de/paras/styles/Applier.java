@@ -223,8 +223,8 @@ public final class Applier {
 		return FALLBACK_MCMETA;
 	}
 
-	/** Für Minecraft 26.2 (Format wie aktuelle 26.2-Packs). */
-	static final String FALLBACK_MCMETA = "{\"pack\":{\"description\":\"Para Styles - deine Auswahl\",\"min_format\":69,\"max_format\":999}}";
+	/** Für Minecraft 1.21.11 (Pack-Format 75). */
+	static final String FALLBACK_MCMETA = "{\"pack\":{\"description\":\"Para Styles - deine Auswahl\",\"min_format\":75,\"max_format\":999}}";
 
 	/** Pack auswählen (ganz oben) und Texturen neu laden. */
 	private static void activate(Minecraft mc) {

@@ -7,6 +7,7 @@ import de.paras.styles.StyleStore;
 import de.paras.styles.StylesClient;
 import de.paras.styles.Theme;
 import de.paras.styles.core.Cats;
+import de.paras.styles.core.Painted;
 import de.paras.styles.core.PackScanner;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -39,6 +40,9 @@ public class StylesScreen extends Screen {
 	private boolean settings;   // Einstellungen offen?
 	private String cat;         // aktueller Reiter (Cat-ID oder "x:...")
 	private double sideScroll, gridScroll;
+	/** Eigene Styles loeschen: erster Klick fragt nach, zweiter loescht. */
+	private String delPending = "";
+	private long delUntil;
 	private boolean draggingHand;
 	private ControlList settingsList;
 	private boolean presets;    // Presets offen?
@@ -108,9 +112,15 @@ public class StylesScreen extends Screen {
 			.add(ControlList.cycle("Kachelgröße", Theme.TILE_NAMES, () -> c.tileSize, v -> c.tileSize = v))
 			.add(ControlList.toggle("Packnamen anzeigen", () -> c.packNames, v -> c.packNames = v))
 			.add(ControlList.toggle("Leuchtender Rahmen bei Auswahl", () -> c.tileGlow, v -> c.tileGlow = v))
+			.add(ControlList.header("Inventar"))
+			.add(ControlList.toggle("Rezeptbuch unsichtbar", () -> c.hideBook, v -> c.hideBook = v))
 			.add(ControlList.header("Größe in der Hand"))
 			.add(ControlList.toggle("Größe in der Hand aktiv", () -> c.handEnabled, v -> c.handEnabled = v))
 			.add(ControlList.button("Alle Hand-Größen zurücksetzen", null, () -> { c.hand.clear(); StyleConfig.save(); }, true))
+			.add(ControlList.header("Updates"))
+			.add(ControlList.cycle("Updates", new String[]{"Automatisch", "Fragen", "Aus"}, () -> c.updateMode, v -> c.updateMode = v))
+			.add(ControlList.button("Jetzt nach Updates suchen", () -> "Jetzt nach Updates suchen  (du hast v" + de.paras.styles.update.Updater.current() + ")",
+					() -> { de.paras.styles.update.Updater.checkAsync(true); this.minecraft.setScreen(new de.paras.styles.update.UpdateScreen(this)); }, false))
 			.add(ControlList.header("Info"))
 			.add(ControlList.info("Packs-Ordner: .minecraft/resourcepacks"))
 			.add(ControlList.info("Erzeugtes Pack: ParasStyles (wird bei Anwenden neu gebaut)"));
@@ -213,7 +223,7 @@ public class StylesScreen extends Screen {
 	private void backdrop(GuiGraphics g) {
 		StyleConfig c = StyleConfig.get();
 		if (Theme.glass()) g.fill(0, 0, this.width, this.height, Ui.argb(0x000000, c.dim * 255 / 100));
-		else g.fillGradient(0, 0, this.width, this.height, Theme.top(), Theme.bottom());
+		else Ui.gradient(g, 0, 0, this.width, this.height, Theme.top(), Theme.bottom());
 		if (!c.particles) return;
 		long t = System.currentTimeMillis();
 		for (int i = 0; i < 70; i++) {
@@ -429,6 +439,13 @@ public class StylesScreen extends Screen {
 					Ui.text(g, font, tag, 0, 0, Theme.GOLD); g.pose().popMatrix();
 				}
 				if (hov) hoverName = s.pack;
+				if (s.paintedFile != null && hov) { // eigener (gemalter) Style: Loeschen-Knopf
+					boolean xh = Ui.inside(mx, my, cx + 2, cy + 2, 11, 11);
+					boolean pend = s.id().equals(delPending) && System.currentTimeMillis() < delUntil;
+					g.fill(cx + 2, cy + 2, cx + 13, cy + 13, pend ? 0xFFF87171 : (xh ? 0xE0DC2626 : 0xC0000000));
+					Ui.center(g, font, pend ? "?" : "×", cx + 7, cy + 3, pend ? 0xFF0B0F1A : 0xFFF87171);
+					if (xh) hoverName = pend ? "Nochmal klicken: endgültig löschen" : "Eigenen Style löschen";
+				}
 			}
 			if (sel) { // Haken oben rechts
 				g.fill(cx + t - 10, cy + t - 10, cx + t - 2, cy + t - 2, Theme.accent());
@@ -890,6 +907,22 @@ public class StylesScreen extends Screen {
 		StyleConfig.get().hand.put(cat, v);
 	}
 
+	private void deleteStyle(PackScanner.Style s) {
+		long now = System.currentTimeMillis();
+		if (!(s.id().equals(delPending) && now < delUntil)) { delPending = s.id(); delUntil = now + 3500; return; }
+		delPending = "";
+		if (Painted.delete(s)) {
+			StyleConfig c = StyleConfig.get();
+			if (s.id().equals(c.chosen.get(s.key))) c.chosen.remove(s.key);
+			StyleConfig.save();
+			StyleStore.refreshOwn(s.key);
+			StylesClient.dirty = true;
+			StyleStore.status = "Gelöscht: " + s.pack.substring(Painted.PREFIX.length());
+		} else {
+			StyleStore.status = "Löschen fehlgeschlagen";
+		}
+	}
+
 	private void select(PackScanner.Style s) {
 		StyleConfig c = StyleConfig.get();
 		if (s == null) c.chosen.remove(cat); else c.chosen.put(cat, s.id());
@@ -909,8 +942,8 @@ public class StylesScreen extends Screen {
 		// Einstellungen
 		if (Ui.inside(mx, my, x + w - 98, y + 5, 92, 18)) { settings = !settings; if (settings) { presets = false; packs = false; } return true; }
 		if (Ui.inside(mx, my, x + w - 98 - 76, y + 5, 70, 18)) { presets = !presets || settings; settings = false; packs = false; confirmDelete = -1; return true; }
-		if (Ui.inside(mx, my, x + w - 98 - 76 - 66, y + 5, 60, 18)) { packs = !packs || settings || presets; settings = false; presets = false; packScroll = 0; return true; }
 		if (Ui.inside(mx, my, x + w - 98 - 76 - 66 - 70, y + 5, 64, 18)) { this.minecraft.setScreen(new PainterScreen(this)); return true; }
+		if (Ui.inside(mx, my, x + w - 98 - 76 - 66, y + 5, 60, 18)) { packs = !packs || settings || presets; settings = false; presets = false; packScroll = 0; return true; }
 		// Fußleiste
 		int b = footerButton(mx, my);
 		if (b == 0) { StyleConfig.get().chosen.clear(); StyleConfig.save(); apply(); return true; }
@@ -986,6 +1019,10 @@ public class StylesScreen extends Screen {
 			if (col < cols && inX < t && inY < t) {
 				int i = row * cols + col;
 				List<PackScanner.Style> list = gridEntries();
+				if (i > 0 && i - 1 < list.size() && list.get(i - 1).paintedFile != null && inX >= 2 && inX < 13 && inY >= 2 && inY < 13) {
+					deleteStyle(list.get(i - 1));
+					return true;
+				}
 				if (i == 0) select(null);
 				else if (i - 1 < list.size()) select(list.get(i - 1));
 				else return true;

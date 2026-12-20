@@ -5,6 +5,8 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** Kleine Zeichen-Helfer, damit der Rest des Codes lesbar bleibt. */
 public final class Ui {
+	private Ui() {}
+
 	/** Senkrechter Farbverlauf (in schmalen Streifen gezeichnet). */
 	public static void gradient(GuiGraphics g, int x1, int y1, int x2, int y2, int top, int bottom) {
 		int h = Math.max(1, y2 - y1);
@@ -18,8 +20,6 @@ public final class Ui {
 			g.fill(x1, y1 + y, x2, Math.min(y2, y1 + y + step), (a << 24) | (r << 16) | (gg << 8) | b);
 		}
 	}
-
-	private Ui() {}
 
 	public static boolean inside(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;

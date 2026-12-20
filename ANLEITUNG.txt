@@ -1,4 +1,31 @@
-PARA STYLES v1.6.1 - Minecraft 1.21.11 (ohne Auto-Update)
+PARA STYLES v1.7.6 - Minecraft 1.21.11
+
+NEU IN v1.7.6
+- Painter: Bemalte Bilder bleiben erhalten, wenn man zum naechsten Bild weiterklickt (z. B. die 10 Stufen der
+  Abbau-Animation, Crystal + Strahl, Anchor-Seiten ...) oder die Kategorie wechselt. Neben dem Bildnamen
+  steht "●", wenn es bemalt ist, und "BILD · 3 bemalt" zaehlt mit. "Als Style speichern" legt ALLE bemalten
+  Bilder der Kategorie in EINEM Style ab (Loeschen entfernt auch alle).
+
+NEU IN v1.7.5
+- Neuer Reiter ITEMS -> "Schilde": Schild-Texturen aus Packs waehlen (Entity-Textur im neuen und alten Pfad,
+  Schild-Bild im Inventar, Banner-Muster auf dem Schild, eigene Schild-Modelle). Die Kachel zeigt die Vorderseite
+  des Schilds. Auch "Groesse in der Hand" gilt fuer das Schild.
+
+NEU IN v1.7.4
+- Eigene (gemalte) Styles loeschen: Maus auf die Kachel -> oben links erscheint ein "x". Klick = Nachfrage ("?"),
+  nochmal klicken = endgueltig weg. War der Style ausgewaehlt, geht der Reiter zurueck auf Standard
+  (danach "Anwenden"). Packs aus dem resourcepacks-Ordner werden nie angefasst.
+
+NEU IN v1.7.3
+- Painter: Schalter "3D anwenden" (rechts unter den Farben, nur bei einfachen Items wie dem Totem).
+  Ein Item mit Zipfel/Muster (z. B. Weihnachtsmuetze) sieht dann in BEIDEN Haenden gleich aus: Minecraft zeigt
+  das Item in der linken Hand gespiegelt, deshalb bekommt es fuer die linke Hand ein gespiegeltes Bild.
+  Gespeicherte Styles mit Schalter zeigen auf der Kachel das "3D"-Zeichen. Danach "Anwenden" druecken.
+
+NEU IN v1.7.2
+- Die Key-Abfrage ist wieder entfernt: Die Mod startet ohne Key-Fenster und ohne Server.
+- Einstellung "Rezeptbuch unsichtbar" (Reiter Einstellungen -> Inventar): der Rezeptbuch-Knopf im Inventar wird
+  nicht gezeichnet, ist aber weiter anklickbar.
 
 NEU IN v1.6.1
 - Painter: Inventar, Kisten, Amboss, Crystals und HD-Texturen (bis 512x512) jetzt malbar.
@@ -19,7 +46,7 @@ NEU IN v1.5.9
   dann landet sie in deinen Favoriten. Nochmal klicken = raus.
 
 NEU IN v1.5.8
-- Name geaendert: "Para Styles" (Einstellungen und Presets bleiben erhalten).
+- Name geaendert: "Para Styles" (Einstellungen, Presets und Updates bleiben erhalten).
 
 NEU IN v1.5.7
 - Neuer Knopf "Packs" oben (links neben Presets): Liste aller Texture Packs. Klick = das ganze
@@ -50,7 +77,10 @@ NEU IN v1.5.1
 - Anchors: eigene Modelle/Texturnamen der Packs werden jetzt mitgenommen.
 
 NEU IN v1.5
-- (Auto-Update gibt es nur in der 26.2-Version. Neue Versionen hier wie gewohnt per ZIP.)
+- Auto-Update: Beim Start sucht die Mod nach einer neuen Version auf GitHub
+  (FeuerXzeny/ParaStyles-1.21.11). Im Hauptmenue kommt "Neue Version installieren? Ja/Nein".
+  Nach "Ja" wird geladen, beim Beenden von Minecraft wird die alte JAR ausgetauscht.
+  Einstellungen -> Updates: Automatisch / Fragen (Standard) / Aus.
 
 NEU IN v1.4
 - Crystals drehen sich in der Vorschau (animiert).
@@ -118,4 +148,4 @@ UNGETESTET
 
 GITHUB
 Eigenes Repository verwenden (nicht das von Paras Zockhilfe)!
-Artifact heisst: paras-styles-jar  ->  paras-styles-1.6.1.jar
+Artifact heisst: paras-styles-jar  ->  paras-styles-1.21.11-1.7.6.jar

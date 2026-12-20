@@ -128,6 +128,10 @@ public final class Builtins {
 		if (st.paintedFile != null) {
 			BufferedImage img = Painted.image(st);
 			if (img != null) m.put(st.preview, img);
+			if (st.paintedExtra != null) for (String[] e : st.paintedExtra) {
+				BufferedImage x = Painted.read(e[1]);
+				if (x != null) m.put(e[0], x);
+			}
 			return m;
 		}
 		if (!st.key.equals("sky")) return m;
@@ -160,6 +164,7 @@ public final class Builtins {
 			return m;
 		}
 		for (Map.Entry<String, BufferedImage> e : images(st).entrySet()) m.put(e.getKey(), png(e.getValue()));
+		if (st.paintedFile != null && st.sym) m.putAll(HandFix.files(st.preview, Painted.image(st)));
 		return m;
 	}
 
