@@ -8,7 +8,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -26,7 +26,7 @@ public class StylesClient implements ClientModInitializer {
 		BookHide.register();
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
-		OPEN = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+		OPEN = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 				"key.parasstyles.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, category));
 
 		// Auto-Update: beim Start suchen, im Hauptmenü fragen, beim Beenden austauschen

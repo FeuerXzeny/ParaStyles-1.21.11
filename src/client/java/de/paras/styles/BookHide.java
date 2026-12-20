@@ -16,10 +16,10 @@ public final class BookHide {
 	public static void register() {
 		ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
 			if (!(screen instanceof InventoryScreen)) return;
-			ScreenEvents.beforeExtract(screen).register((s, g, mx, my, delta) -> {
+			ScreenEvents.beforeRender(screen).register((s, g, mx, my, delta) -> {
 				if (StyleConfig.get().hideBook) show(s, false);
 			});
-			ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> {
+			ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
 				if (StyleConfig.get().hideBook) show(s, true);
 			});
 		});
