@@ -89,7 +89,7 @@ public final class Updater {
 		if (res.statusCode() == 404) throw new Exception("keine Release gefunden (Repo privat?)");
 		if (res.statusCode() != 200) throw new Exception("GitHub antwortet " + res.statusCode());
 		JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
-		String tag = o.get("tag_name").getAsString().replaceFirst("^[vV]", "");
+		String tag = o.get("tag_name").getAsString().replaceFirst("^[vV]", "").replaceFirst("-mc.*$", ""); // "v1.7.8-mc1.21.11" -> "1.7.8"
 		String url = null;
 		JsonArray assets = o.getAsJsonArray("assets");
 		for (JsonElement a : assets) {
