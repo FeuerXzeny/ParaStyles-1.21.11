@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import de.paras.styles.core.Builtins;
 import de.paras.styles.core.Cats;
 import de.paras.styles.core.FireLow;
+import de.paras.styles.core.PackExport;
 import de.paras.styles.core.PackScanner;
 import de.paras.styles.core.PackSource;
 import net.minecraft.client.Minecraft;
@@ -43,7 +44,7 @@ public final class Applier {
 		new Thread(() -> {
 			int n = 0;
 			try {
-				n = build(chosen, selectedIds, fireHeight);
+				n = build(StyleStore.packsDir().resolve(PACK), chosen, selectedIds, fireHeight);
 				int count = n;
 				mc.execute(() -> {
 					activate(mc);
@@ -60,16 +61,63 @@ public final class Applier {
 		}, "Para Styles Apply").start();
 	}
 
-	/** Schreibt das Pack neu. Gibt zurück, wie viele Styles drin sind. */
-	private static int build(Map<String, String> chosen, List<String> selectedIds, float fireHeight) throws IOException {
-		Path dir = StyleStore.packsDir().resolve(PACK);
+	/** Preset als fertiges Texture Pack (ZIP) auf den Desktop oder in die Downloads legen. Deine aktuelle Auswahl bleibt, wie sie ist. */
+	public static void exportAsync(StyleConfig.Preset p) {
+		if (busy) return;
+		busy = true;
+		StyleStore.status = "Exportiere \"" + p.name + "\" ...";
+		List<String> selectedIds = new ArrayList<>(Minecraft.getInstance().getResourcePackRepository().getSelectedIds());
+		Map<String, String> chosen = new HashMap<>(p.chosen);
+		String name = p.name;
+		float fireHeight = StyleConfig.get().fireHeight;
+		boolean downloads = StyleConfig.get().exportDownloads;
+		Thread t = new Thread(() -> {
+			try {
+				StyleStore.status = export(name, chosen, selectedIds, fireHeight,
+						PackExport.userDir(downloads).resolve(PackExport.FOLDER), downloads ? "Downloads" : "Desktop");
+			} catch (Exception e) {
+				e.printStackTrace();
+				StyleStore.status = "Export fehlgeschlagen: " + e.getMessage();
+			} finally {
+				busy = false;
+			}
+		}, "Para Styles Export");
+		t.start();
+	}
+
+	/** Baut das Pack in einem Temp-Ordner und packt es. Gibt die Meldung für die Fußleiste zurück. */
+	private static String export(String name, Map<String, String> chosen, List<String> selectedIds, float fireHeight,
+			Path target, String where) throws IOException {
+		int missing = 0;
+		for (Map.Entry<String, String> e : chosen.entrySet()) if (StyleStore.find(e.getKey(), e.getValue()) == null) missing++;
+		if (missing == chosen.size()) return chosen.isEmpty() ? "Preset ist leer - nichts zu exportieren" : "Export geht nicht: Die Packs von diesem Preset fehlen";
+		Path tmp = Files.createTempDirectory("paras_styles_export");
+		try {
+			Path dir = tmp.resolve("pack");
+			build(dir, chosen, selectedIds, fireHeight);
+			Path meta = dir.resolve("pack.mcmeta");
+			JsonObject root = JsonParser.parseString(Files.readString(meta)).getAsJsonObject();
+			root.getAsJsonObject("pack").addProperty("description", name + " - erstellt mit Para Styles");
+			Files.writeString(meta, root.toString());
+			Path zip = PackExport.zip(dir, target, PackExport.fileName(name));
+			return "Exportiert: " + where + "/" + PackExport.FOLDER + "/" + zip.getFileName()
+					+ (missing > 0 ? "  (" + missing + " Styles fehlen)" : "");
+		} finally {
+			deleteTree(tmp);
+		}
+	}
+
+	/** Schreibt das Pack neu nach dir. Gibt zurück, wie viele Styles drin sind. */
+	private static int build(Path dir, Map<String, String> chosen, List<String> selectedIds, float fireHeight) throws IOException {
 		deleteTree(dir);
 		Files.createDirectories(dir);
 		Files.writeString(dir.resolve("pack.mcmeta"), mcmeta(selectedIds), StandardCharsets.UTF_8);
 		int n = 0;
 		StringBuilder info = new StringBuilder("Erzeugt von Para Styles. Nicht von Hand ändern - wird bei 'Anwenden' neu gebaut.\n\n");
 		JsonObject sounds = new JsonObject();
+		n += writeRest(dir, chosen, info); // zuerst, damit einzeln gewählte Styles gewinnen
 		for (Map.Entry<String, String> e : chosen.entrySet()) {
+			if (e.getKey().equals(PackScanner.REST)) continue;
 			PackScanner.Style st = StyleStore.find(e.getKey(), e.getValue());
 			if (st == null) continue;
 			if (st.builtin) {
@@ -89,6 +137,7 @@ public final class Applier {
 						sounds.add(ev, entry);
 					}
 				} else {
+					forceVanillaDefs(dir, e.getKey(), st); // gemalte Anchors auch mit Redstone Tweaks zeigen
 					for (Map.Entry<String, byte[]> f : Builtins.files(st).entrySet()) write(dir, f.getKey(), f.getValue());
 				}
 				n++;
@@ -114,6 +163,7 @@ public final class Applier {
 				System.err.println("[Para Styles] Konnte " + st.pack + " nicht lesen: " + ex);
 			}
 		}
+		if (sounds.size() > 0) mergeSounds(dir, sounds);
 		if (sounds.size() > 0) write(dir, PackScanner.MC + "sounds.json", sounds.toString().getBytes(StandardCharsets.UTF_8));
 		if (fireHeight < 0.99f && lowerFire(dir, chosen, fireHeight)) {
 			n++;
@@ -146,6 +196,50 @@ public final class Applier {
 		if (!st.files.contains(mc + "items/respawn_anchor.json"))
 			write(dir, mc + "items/respawn_anchor.json",
 					"{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:block/respawn_anchor_0\"}}".getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** Alles Übrige aus einem ganzen Pack (Rüstung, Partikel, Sounds, Modelle ...). */
+	private static int writeRest(Path dir, Map<String, String> chosen, StringBuilder info) {
+		PackScanner.Style rest = StyleStore.find(PackScanner.REST, chosen.get(PackScanner.REST));
+		if (rest == null) return 0;
+		// Reiter, die auf ein anderes Pack gestellt sind: deren Item-/Block-Modelle nicht aus dem Rest nehmen
+		java.util.Set<String> other = new java.util.HashSet<>();
+		for (Map.Entry<String, String> e : chosen.entrySet()) {
+			PackScanner.Style st = e.getKey().equals(PackScanner.REST) ? null : StyleStore.find(e.getKey(), e.getValue());
+			if (st == null || st.pack.equals(rest.pack)) continue;
+			Cats.Cat c = Cats.byId(e.getKey());
+			if (c != null) for (String it : c.items()) other.add(it.substring(it.indexOf(58) + 1));
+			else if (e.getKey().startsWith("x:")) other.add(e.getKey().substring(e.getKey().indexOf(47) + 1));
+		}
+		try (PackSource src = PackSource.open(StyleStore.packsDir().resolve(rest.pack))) {
+			for (String f : rest.files) {
+				if (!src.has(f)) continue;
+				if (f.matches("assets/minecraft/(items|blockstates|models/item|models/block)/[^/]+\\.json")
+						&& other.contains(f.substring(f.lastIndexOf(47) + 1, f.length() - 5))) continue;
+				try {
+					write(dir, f, src.read(f));
+				} catch (Exception ex) { // z. B. Dateiname, den Windows nicht erlaubt
+					System.err.println("[Para Styles] Datei übersprungen: " + f + " (" + ex + ")");
+				}
+			}
+			info.append(PackScanner.REST).append(" <- ").append(rest.pack).append("\n");
+			return 1;
+		} catch (Exception ex) {
+			System.err.println("[Para Styles] Konnte " + rest.pack + " nicht lesen: " + ex);
+			return 0;
+		}
+	}
+
+	/** Bringt das ganze Pack eine eigene sounds.json mit, bleiben deren übrige Sounds erhalten. */
+	private static void mergeSounds(Path dir, JsonObject sounds) {
+		Path f = dir.resolve(PackScanner.MC + "sounds.json");
+		if (!Files.exists(f)) return;
+		try {
+			JsonObject old = JsonParser.parseString(Files.readString(f)).getAsJsonObject();
+			for (String k : old.keySet()) if (!sounds.has(k)) sounds.add(k, old.get(k));
+		} catch (Exception ex) {
+			System.err.println("[Para Styles] sounds.json aus dem Pack nicht lesbar: " + ex);
+		}
 	}
 
 	private static void write(Path dir, String rel, byte[] data) throws IOException {
